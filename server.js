@@ -408,6 +408,7 @@ async function getHome(force) {
 /* ------------------------------------------------------------------ */
 /* HTTP + WebSocket                                                    */
 /* ------------------------------------------------------------------ */
+const imgCache = new Map();
 function authOk(url) { return !PASSWORD || url.searchParams.get('k') === PASSWORD; }
 
 const server = http.createServer((req, res) => {
@@ -444,11 +445,17 @@ const server = http.createServer((req, res) => {
     if (!authOk(url)) { res.writeHead(401); res.end(); return; }
     let target; try { target = new URL(url.searchParams.get('u') || ''); } catch { res.writeHead(400); res.end(); return; }
     if (target.protocol !== 'https:' || !/^(i\d?\.ytimg\.com|lh\d\.googleusercontent\.com|yt\d\.ggpht\.com|yt\d\.googleusercontent\.com)$/.test(target.hostname)) { res.writeHead(403); res.end(); return; }
+    const key = target.href;
+    const hit = imgCache.get(key);
+    const send = (status, type, buf) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }); res.end(buf); };
+    if (hit) { send(200, hit.type, hit.buf); return; }
     fetch(target, { headers: { 'user-agent': 'Mozilla/5.0' } }).then(async r => {
       const buf = Buffer.from(await r.arrayBuffer());
-      res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
-      res.end(buf);
-    }).catch(() => { res.writeHead(502); res.end(); });
+      const type = r.headers.get('content-type') || 'image/jpeg';
+      if (r.ok) { imgCache.set(key, { type, buf }); if (imgCache.size > 800) imgCache.delete(imgCache.keys().next().value); }
+      else log('img', r.status, target.hostname);
+      send(r.status, type, buf);
+    }).catch(e => { log('img erro', e.message); res.writeHead(502); res.end(); });
     return;
   }
   if (url.pathname === '/stream') {

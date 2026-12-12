@@ -400,7 +400,8 @@ setInterval(() => {
     if (b.length) { const end = b.end(b.length - 1); if (end - audio.currentTime > 3) audio.currentTime = end - 0.4; }
   } catch {}
 }, 2000);
-$('unlock').onclick = () => audio.play().then(() => $('unlock').classList.add('hide')).catch(() => {});
+$('unlock').onclick = () => { if (!audioWanted) startAudio(); else audio.play().then(() => $('unlock').classList.add('hide')).catch(() => {}); };
+audio.addEventListener('playing', () => $('unlock').classList.add('hide'));
 
 /* ====== Volume (só no seu computador) ====== */
 let lastVol = +(store.get('radio-vol') || 1);
@@ -459,7 +460,7 @@ requestAnimationFrame(drawProgress);
   });
 })();
 
-$('bPlay').onclick = () => { send('toggle'); S.paused = !S.paused; S.t = curTime(); sAt = Date.now(); $('playPath').setAttribute('d', S.paused ? ICON.play : ICON.pause); };
+$('bPlay').onclick = () => { if (!audioWanted) startAudio(); send('toggle'); S.paused = !S.paused; S.t = curTime(); sAt = Date.now(); $('playPath').setAttribute('d', S.paused ? ICON.play : ICON.pause); };
 $('bNext').onclick = () => send('next');
 $('bPrev').onclick = () => send('prev');
 $('bShuffle').onclick = () => send('shuffle');
@@ -677,8 +678,28 @@ $('gateGo').onclick = enter;
 $('gatePass').onkeydown = e => { if (e.key === 'Enter') enter(); };
 $('gateServer').value = store.get('radio-server') || SERVIDOR_PADRAO;
 $('gatePass').value = store.get('radio-pass') || '';
-if (SERVIDOR_PADRAO && !store.get('radio-server')) $('gateServer').classList.add('hide');
 applyVol();
+
+// Entrada automática: sem senha e sem tela de entrada quando o servidor já está configurado.
+// O navegador só deixa tocar som depois de um clique, então o 1º clique em qualquer lugar liga o áudio.
+function armAudio() {
+  $('unlock').textContent = '🔊 Clique em qualquer lugar pra ouvir';
+  $('unlock').classList.remove('hide');
+  const go = () => {
+    document.removeEventListener('pointerdown', go, true);
+    document.removeEventListener('keydown', go, true);
+    startAudio();
+  };
+  document.addEventListener('pointerdown', go, true);
+  document.addEventListener('keydown', go, true);
+}
+if (SERVIDOR_PADRAO) {
+  SERVER = SERVIDOR_PADRAO.replace(/\/+$/, '');
+  PASS = store.get('radio-pass') || '';
+  $('gate').classList.add('hide');
+  connectWS();
+  armAudio();
+}
 </script>
 </body>
 </html>

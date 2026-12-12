@@ -34,10 +34,10 @@ CHROME=$(ls -d /home/$USR/.cache/ms-playwright/chromium-*/chrome-linux*/chrome 2
 [ -x "$CHROME" ] || { echo "Chromium não encontrado"; exit 1; }
 
 sudo -u $USR -H bash -c "
-  rm -f /tmp/.X98-lock
+  rm -f /tmp/.X98-lock '$DIR'/perfil-chrome/Singleton*
   Xvfb :98 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 &
   sleep 1
-  DISPLAY=:98 '$CHROME' --user-data-dir='$DIR/perfil-chrome' --no-first-run --no-default-browser-check \
+  DISPLAY=:98 nohup '$CHROME' --no-sandbox --user-data-dir='$DIR/perfil-chrome' --no-first-run --no-default-browser-check \
      --start-maximized --lang=pt-BR https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com/ >/dev/null 2>&1 &
   x11vnc -display :98 -localhost -forever -shared -passwd '$SENHA_VNC' -rfbport 5998 -quiet -bg >/dev/null 2>&1
   websockify --web /usr/share/novnc 127.0.0.1:6080 127.0.0.1:5998 >/dev/null 2>&1 &

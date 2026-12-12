@@ -353,7 +353,29 @@ function scrapeInPage() {
       const a = s.querySelector('.details-container a[href], a[href*="watch?"], a[href*="browse/"]');
       if (t && a) top = { title: t, sub: pick(s, '.details-container .subtitle, .subtitle'), href: a.getAttribute('href').replace(/^\//, ''), thumb: thumbOf(s.querySelector('.thumbnail-container') || s) };
     }
-    if (items.length || top) shelves.push({ title: s.tagName === 'YTMUSIC-PLAYLIST-SHELF-RENDERER' ? 'Músicas' : title, strap, items, top, kind: s.tagName === 'YTMUSIC-CAROUSEL-SHELF-RENDERER' ? 'carousel' : (s.tagName === 'YTMUSIC-GRID-RENDERER' ? 'grid' : 'list') });
+    const isCard = s.tagName === 'YTMUSIC-CARD-SHELF-RENDERER';
+    if (items.length || top) shelves.push({ title: s.tagName === 'YTMUSIC-PLAYLIST-SHELF-RENDERER' ? 'Músicas' : (isCard ? '' : title), strap, items, top, kind: s.tagName === 'YTMUSIC-CAROUSEL-SHELF-RENDERER' ? 'carousel' : (s.tagName === 'YTMUSIC-GRID-RENDERER' ? 'grid' : 'list') });
+  }
+
+  // Pesquisa no formato novo: lista corrida (um item por seção) -> agrupa por tipo
+  const secs = document.querySelectorAll('ytmusic-item-section-renderer');
+  if (secs.length) {
+    const TIPOS = { 'Música': 'Músicas', 'Song': 'Músicas', 'Vídeo': 'Vídeos', 'Video': 'Vídeos', 'Álbum': 'Álbuns', 'Album': 'Álbuns', 'Single': 'Álbuns', 'EP': 'Álbuns',
+      'Artista': 'Artistas', 'Artist': 'Artistas', 'Playlist': 'Playlists', 'Podcast': 'Podcasts', 'Episódio': 'Episódios', 'Episode': 'Episódios', 'Perfil': 'Perfis', 'Profile': 'Perfis' };
+    const ORDEM = ['Músicas', 'Vídeos', 'Álbuns', 'Artistas', 'Playlists', 'Resultados', 'Podcasts', 'Episódios', 'Perfis'];
+    const groups = {};
+    const seen = new Set();
+    for (const s of secs) for (const e of s.querySelectorAll('ytmusic-responsive-list-item-renderer')) {
+      const it = item(e); if (!it || seen.has(it.href)) continue; seen.add(it.href);
+      let parts = it.sub.split('•').map(x => x.trim()).filter(Boolean);
+      const g = TIPOS[parts[0]] || 'Resultados';
+      if (TIPOS[parts[0]]) parts = parts.slice(1);
+      if (!it.dur && parts.length && /^\d+:\d\d(:\d\d)?$/.test(parts[parts.length - 1])) it.dur = parts.pop();
+      it.sub = parts.join(' • ');
+      if (g === 'Artistas' || g === 'Perfis') it.round = true;
+      (groups[g] = groups[g] || []).push(it);
+    }
+    for (const g of ORDEM) if (groups[g]) shelves.push({ title: g, strap: '', items: groups[g], top: null, kind: 'list' });
   }
   return { header, shelves };
 }

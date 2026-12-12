@@ -67,9 +67,10 @@ async function startBrowser() {
     '--disable-renderer-backgrounding',
     '--disable-features=Translate,MediaRouter',
     '--window-size=1280,900',
-    '--lang=pt-BR'
+    '--lang=pt-BR',
+    '--disable-blink-features=AutomationControlled'
   ];
-  if (fs.existsSync(path.join(EXT_DIR, 'manifest.json'))) {
+  if (process.env.ADBLOCK === '1' && fs.existsSync(path.join(EXT_DIR, 'manifest.json'))) {
     args.push(`--disable-extensions-except=${EXT_DIR}`, `--load-extension=${EXT_DIR}`);
     log('Extensão carregada:', EXT_DIR);
   }
@@ -538,3 +539,13 @@ wss.on('connection', ws => {
 })().catch(e => { log('Falha ao iniciar:', e); process.exit(1); });
 
 process.on('unhandledRejection', e => log('unhandled:', e && e.message));
+
+// Desligamento calmo: fecha o Chrome direito pra salvar os cookies do login
+let closing = false;
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => {
+  if (closing) return; closing = true;
+  log('Desligando com calma…');
+  try { if (ffmpeg) ffmpeg.removeAllListeners('exit'), ffmpeg.kill(); } catch {}
+  try { context && context.removeAllListeners('close'); await Promise.race([context.close(), sleep(8000)]); } catch {}
+  process.exit(0);
+});

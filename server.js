@@ -70,6 +70,7 @@ async function startBrowser() {
     '--lang=pt-BR',
     '--disable-blink-features=AutomationControlled'
   ];
+  if (process.env.PROXY) { args.push(`--proxy-server=${process.env.PROXY}`); log('Usando proxy:', process.env.PROXY); }
   if (process.env.ADBLOCK === '1' && fs.existsSync(path.join(EXT_DIR, 'manifest.json'))) {
     args.push(`--disable-extensions-except=${EXT_DIR}`, `--load-extension=${EXT_DIR}`);
     log('Extensão carregada:', EXT_DIR);

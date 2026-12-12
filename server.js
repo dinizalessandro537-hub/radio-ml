@@ -267,7 +267,9 @@ async function cmdPlayHref(href) {
   const p = safePath(href); if (!p) return;
   let url = YTM + p;
   if (p.startsWith('playlist?')) url = YTM + 'watch?' + p.slice('playlist?'.length);
+  await player.bringToFront().catch(() => {});
   await gotoSafe(player, url);
+  await player.bringToFront().catch(() => {});
   autoPaused = false;
   // garante que começou a tocar
   for (let i = 0; i < 10; i++) {
@@ -396,6 +398,11 @@ const server = http.createServer((req, res) => {
     if (!local) { res.writeHead(403); res.end(); return; }
     const pg = url.searchParams.get('p') === 'browse' ? browse : player;
     (async () => {
+      if (url.searchParams.get('front')) await pg.bringToFront();
+      if (url.searchParams.get('eval')) {
+        const r = await pg.evaluate(src => { try { return String(eval(src)); } catch (e) { return 'ERRO: ' + e.message; } }, url.searchParams.get('eval'));
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(r + '\n'); return;
+      }
       const info = await pg.evaluate(() => {
         const v = document.querySelector('video');
         const tags = {};
